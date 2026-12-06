@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+*.parquet
+*.log
+.env
+**/line_config.json
+**/watchlist.json
+**/holdings.json
