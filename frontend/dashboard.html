@@ -109,6 +109,18 @@
 
     <!-- TAB 2: Rolling & Independent Intervals -->
     <section id="tab-rolling" class="hidden space-y-5">
+      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white">📌 選擇要檢視的策略版本（分版本獨立驗證）</h2>
+          <p class="text-xs text-slate-400">可分開切換檢視「100萬單筆」、「每週5千全個股」、「每週5千 50/50 雙層」各自的 10 年滾動與區間表現</p>
+        </div>
+        <div class="flex flex-wrap gap-2" id="rolling-ver-btns">
+          <button onclick="setRollingVersion('active', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white">100萬單筆主力版</button>
+          <button onclick="setRollingVersion('weekly_stock_only', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white">每週5千・100%全個股</button>
+          <button onclick="setRollingVersion('weekly_dual', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white">每週5千・50/50雙層</button>
+        </div>
+      </div>
+
       <div class="card p-4">
         <h2 class="text-base font-bold text-white mb-1">🔄 10 年重疊滾動測試（12 個月 & 24 個月進場實測）</h2>
         <p class="text-xs text-slate-400 mb-4">模擬 10 年間「任意一天進場」持有 12 個月或 24 個月的真實勝率與報酬分佈（避免單一起點運氣偏誤）</p>
@@ -190,7 +202,21 @@
       </div>
 
       <div class="card p-4">
-        <h2 class="text-base font-bold text-white mb-2">📜 近 120 筆歷史交易明細（嚴格 T+1 開盤成交、獨立配息已計入淨值）</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-bold text-white">📜 歷史交易明細（共 <span id="tr-total">0</span> 筆・嚴格 T+1 開盤成交）</h2>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <select id="trade-mode" onchange="renderTradesOnly()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white">
+              <option value="active">100萬單筆主力版</option>
+              <option value="weekly_stock_only">每週5千・100%全個股</option>
+              <option value="weekly_dual">每週5千・50/50雙層</option>
+            </select>
+            <select id="trade-sort" onchange="renderTradesOnly()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white">
+              <option value="latest">由最新到最舊</option>
+              <option value="best">獲利最高前 120 筆</option>
+              <option value="worst">虧損最大前 120 筆</option>
+            </select>
+          </div>
+        </div>
         <div class="overflow-x-auto max-h-96 overflow-y-auto">
           <table class="w-full text-xs text-left">
             <thead>
@@ -456,8 +482,19 @@
       });
     }
 
+    let ROLLING_VER = "active";
+    function setRollingVersion(ver, btn) {
+      ROLLING_VER = ver;
+      document.querySelectorAll("#rolling-ver-btns button").forEach(b => {
+        b.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white";
+      });
+      btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white";
+      renderRolling();
+    }
+
     function renderRolling() {
-      const ov = DATA.active.rolling_overlapping;
+      const target = DATA[ROLLING_VER] || DATA.active;
+      const ov = target.rolling_overlapping;
       const ovCard = (title, d) => `
         <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800">
           <div class="flex items-center justify-between mb-2">
@@ -478,7 +515,7 @@
         ovCard("📅 每季進場持有 24 個月 (2Y Rolling)", ov["24M"]);
 
       // Walk-forward
-      const wf = DATA.active.walk_forward;
+      const wf = target.walk_forward;
       const wfRows = [
         ["訓練期 (前6年 IS)", wf.in_sample],
         ["驗證期 (中2年 Val)", wf.validation],
@@ -507,8 +544,8 @@
       `).join("");
 
       // Independent intervals
-      const i6 = DATA.active.independent.independent_6m;
-      const i3 = DATA.active.independent.independent_3m;
+      const i6 = target.independent.independent_6m;
+      const i3 = target.independent.independent_3m;
       document.getElementById("indep-summary").innerHTML = `
         <span class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300">6M 勝率 ${i6.win_rate_pct}%｜均報 ${i6.mean_pct}%</span>
         <span class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300">3M 勝率 ${i3.win_rate_pct}%｜均報 ${i3.mean_pct}%</span>
@@ -521,6 +558,28 @@
         </tr>`;
       document.getElementById("indep-6m-table").innerHTML = i6.intervals.map(rowFn).join("");
       document.getElementById("indep-3m-table").innerHTML = i3.intervals.map(rowFn).join("");
+    }
+
+    function renderTradesOnly() {
+      const mode = document.getElementById("trade-mode").value;
+      const sort = document.getElementById("trade-sort").value;
+      const raw = (DATA[mode] && DATA[mode].trades) || [];
+      document.getElementById("tr-total").textContent = raw.length;
+      let list = [...raw];
+      if (sort === "latest") list.reverse();
+      else if (sort === "best") list.sort((a, b) => b.ret_pct - a.ret_pct);
+      else if (sort === "worst") list.sort((a, b) => a.ret_pct - b.ret_pct);
+      document.getElementById("trades-table").innerHTML = list.slice(0, 120).map(t => `
+        <tr>
+          <td class="font-bold text-sky-300">${t.symbol} ${t.name || ''}</td>
+          <td class="text-slate-300">${t.entry_date}</td>
+          <td class="num">${t.entry_price}</td>
+          <td class="text-slate-300">${t.exit_date}</td>
+          <td class="num">${t.exit_price}</td>
+          <td class="num">${t.hold_days} 天</td>
+          <td class="num font-bold ${t.ret_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.ret_pct >= 0 ? '+' : ''}${t.ret_pct}%</td>
+          <td class="text-slate-300">${t.reason}</td>
+        </tr>`).join("");
     }
 
     function renderPicksAndTrades() {
@@ -540,19 +599,7 @@
             <td class="num font-bold text-white">${p.score}</td>
           </tr>`).join("")
         : `<tr><td colspan="10" class="text-center text-slate-400 py-6">今日大盤偏空或無符合六六大順七大買點之個股，建議保留現金觀望。</td></tr>`;
-
-      const trades = [...(DATA.active.trades || [])].reverse().slice(0, 120);
-      document.getElementById("trades-table").innerHTML = trades.map(t => `
-        <tr>
-          <td class="font-bold text-sky-300">${t.symbol} ${t.name || ''}</td>
-          <td class="text-slate-300">${t.entry_date}</td>
-          <td class="num">${t.entry_price}</td>
-          <td class="text-slate-300">${t.exit_date}</td>
-          <td class="num">${t.exit_price}</td>
-          <td class="num">${t.hold_days} 天</td>
-          <td class="num font-bold ${t.ret_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.ret_pct >= 0 ? '+' : ''}${t.ret_pct}%</td>
-          <td class="text-slate-300">${t.reason}</td>
-        </tr>`).join("");
+      renderTradesOnly();
     }
 
     // Sentinel
