@@ -1,0 +1,626 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台股技術分析全攻略｜六六大順 10 年實戰與滾動回測平台</title>
+  <script src="./frontend/vendor/tailwindcss.js"></script>
+  <script src="./frontend/vendor/echarts.min.js"></script>
+  <style>
+    body { background: #0b1120; color: #e2e8f0; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; }
+    .card { background: #111a2e; border: 1px solid #1e2d4d; border-radius: 14px; }
+    .tab-btn { padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14px; transition: all .15s; cursor: pointer; }
+    .tab-btn.active { background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff; box-shadow: 0 4px 14px rgba(37,99,235,.35); }
+    .tab-btn:not(.active) { background: #16223b; color: #94a3b8; }
+    .tab-btn:not(.active):hover { color: #fff; background: #1e2f52; }
+    .badge-ok { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.35); }
+    .badge-warn { background: rgba(245,158,11,.18); color: #fbbf24; border: 1px solid rgba(245,158,11,.35); }
+    .badge-bad { background: rgba(239,68,68,.18); color: #f87171; border: 1px solid rgba(239,68,68,.35); }
+    table th { color: #94a3b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    table td, table th { padding: 10px 12px; border-bottom: 1px solid #1e2d4d; white-space: nowrap; }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="./frontend/logo.png" alt="Logo" class="w-10 h-10 rounded-xl object-contain bg-slate-900 p-1 border border-slate-700" />
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg md:text-xl font-bold text-white tracking-wide">台股技術分析全攻略｜六六大順實戰平台</h1>
+            <span id="version-badge" class="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">v1.0-TECH-MASTER-10Y</span>
+          </div>
+          <p class="text-xs text-slate-400">2016-11-30 ～ 2026-11-27 十年全市場回測・雙口徑精算・獨立配息入帳・每週 5,000 小資雙模式</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="regime-badge" class="text-xs px-3 py-1.5 rounded-lg font-semibold badge-ok">大盤狀態載入中...</span>
+        <button onclick="rerunBacktest()" id="rerun-btn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+          重新執行 10 年回測
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <!-- Tabs -->
+    <div class="flex flex-wrap gap-2">
+      <button class="tab-btn active" onclick="switchTab('overview', this)">1. 戰情總覽 & 雙模式10年對比</button>
+      <button class="tab-btn" onclick="switchTab('rolling', this)">2. 10年獨立區間 & 滾動驗證</button>
+      <button class="tab-btn" onclick="switchTab('picks', this)">3. 今日六六大順選股 & 交易明細</button>
+      <button class="tab-btn" onclick="switchTab('sentinel', this)">4. 盤中 -5% 停損 LINE 哨兵</button>
+      <button class="tab-btn" onclick="switchTab('sop', this)">5. 技術分析全攻略 SOP 與規格書</button>
+    </div>
+
+    <!-- TAB 1: Overview -->
+    <section id="tab-overview" class="space-y-5">
+      <!-- Quick Strategy Cheat-Sheet -->
+      <div class="card p-4 bg-gradient-to-r from-slate-900 to-sky-950/40">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-sm font-bold text-sky-300">📌 一眼看懂本策略核心規則（技術分析全攻略）</h2>
+          <span class="text-xs text-slate-400">同時間精選集中 <b class="text-white">2～5 檔</b>・嚴格 T+1 開盤成交</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+            <div class="font-bold text-emerald-400 mb-1">① 六六大順 6 步驟選股</div>
+            <div class="text-slate-300 leading-relaxed">趨勢多頭 → 位置安全(遠離重壓) → 紅K/突破K棒 → 5>10>20>60 均線多排 → 5日均量放大 → KD(5,3,3) 黃金交叉。</div>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+            <div class="font-bold text-sky-400 mb-1">② 七大黃金買點進場</div>
+            <div class="text-slate-300 leading-relaxed">一線穿四線 / 黃金交叉 / 均線糾結突破 / 回測月線止跌 / 壓縮放量突破 / 起漲第一根紅K / 低檔KD金叉。</div>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+            <div class="font-bold text-rose-400 mb-1">③ 兩道紀律停損（防重傷）</div>
+            <div class="text-slate-300 leading-relaxed">1) 固定停損：成本 <b class="text-rose-300">-5%</b> 立即市價認賠。<br/>2) 結構停損：跌破 <b class="text-rose-300">20日線 (月線)</b> 且次日無法站回即出場。</div>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+            <div class="font-bold text-amber-400 mb-1">④ 三層動態停利（抱住波段）</div>
+            <div class="text-slate-300 leading-relaxed">1) 獲利達 <b class="text-amber-300">+10%</b> 啟動跌破 5MA 停利。<br/>2) 獲利達 <b class="text-amber-300">+15%</b> 啟動高點回撤 8% 移動停利。<br/>3) 高檔爆量長黑K / KD高檔死亡交叉。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 100萬單筆主力版 vs 雙基準 -->
+      <div>
+        <h3 class="text-sm font-bold text-slate-300 mb-2">📊 模式一：100萬單筆主力版（10年總績效 vs 大盤雙基準）</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="lump-sum-cards"></div>
+      </div>
+
+      <!-- 每週 5,000 小資雙模式對比 -->
+      <div>
+        <h3 class="text-sm font-bold text-slate-300 mb-2">💰 模式二：每週投入 NT$ 5,000 小資實戰版（10年累積資產對比）</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="weekly-cards"></div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-4">
+          <h3 class="text-sm font-bold text-white mb-2">📈 100萬單筆主力版 vs 0050含息 vs ^TWII（10年資產曲線）</h3>
+          <div id="chart-lumpsum" style="height: 330px;"></div>
+        </div>
+        <div class="card p-4">
+          <h3 class="text-sm font-bold text-white mb-2">💵 每週投入 NT$ 5,000：100%全個股 vs 50/50雙層 vs 0050（10年成長）</h3>
+          <div id="chart-weekly" style="height: 330px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Rolling & Independent Intervals -->
+    <section id="tab-rolling" class="hidden space-y-5">
+      <div class="card p-4">
+        <h2 class="text-base font-bold text-white mb-1">🔄 10 年重疊滾動測試（12 個月 & 24 個月進場實測）</h2>
+        <p class="text-xs text-slate-400 mb-4">模擬 10 年間「任意一天進場」持有 12 個月或 24 個月的真實勝率與報酬分佈（避免單一起點運氣偏誤）</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="overlapping-cards"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-4">
+          <h3 class="text-sm font-bold text-white mb-2">🧪 樣本外驗證 (Walk-Forward: 6Y訓練 / 2Y驗證 / 2Y盲測)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead><tr><th>階段</th><th>區間</th><th>總報酬</th><th>年化 CAGR</th><th>最大回撤</th><th>勝率</th></tr></thead>
+              <tbody id="wf-table"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card p-4">
+          <h3 class="text-sm font-bold text-white mb-2">⚡ 滑價壓力測試（確認高成本下策略依然穩健）</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead><tr><th>單邊滑價設定</th><th>10年總報酬</th><th>年化 CAGR</th><th>最大回撤 MDD</th><th>夏普值 Sharpe</th></tr></thead>
+              <tbody id="stress-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">📆 非重疊獨立區間實測（每段獨立結算、完全不重疊）</h3>
+            <p class="text-xs text-slate-400">檢驗策略在不同牛熊週期的獨立作戰能力</p>
+          </div>
+          <div id="indep-summary" class="flex gap-2 text-xs"></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <h4 class="text-xs font-bold text-sky-300 mb-2">每 6 個月獨立區間 (6M)</h4>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead><tr><th>區間</th><th>策略報酬</th><th>0050含息</th><th>超額報酬</th></tr></thead>
+                <tbody id="indep-6m-table"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold text-emerald-300 mb-2">每 3 個月獨立區間 (3M)</h4>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead><tr><th>區間</th><th>策略報酬</th><th>0050含息</th><th>超額報酬</th></tr></thead>
+                <tbody id="indep-3m-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Today's Picks & Trades -->
+    <section id="tab-picks" class="hidden space-y-5">
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-white">🎯 今日「六六大順」最新選股雷達（Top 20 評分排序）</h2>
+            <p class="text-xs text-slate-400">已自動套用 8 大淘汰條件，僅保留站上月線、四線多排且觸發七大買點之強勢股</p>
+          </div>
+          <span class="text-xs text-amber-300">💡 建議實戰集中持有前 2～5 檔，單檔不超過總資金 25%</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead>
+              <tr>
+                <th>代號</th><th>名稱</th><th>最新收盤</th><th>觸發買點</th><th>5日量比</th><th>KD(K值)</th><th>20MA 月線</th><th>-5% 停損價</th><th>+10% 啟動5MA</th><th>綜合評分</th>
+              </tr>
+            </thead>
+            <tbody id="picks-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card p-4">
+        <h2 class="text-base font-bold text-white mb-2">📜 近 120 筆歷史交易明細（嚴格 T+1 開盤成交、獨立配息已計入淨值）</h2>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+          <table class="w-full text-xs text-left">
+            <thead>
+              <tr><th>代號</th><th>買進日(T+1)</th><th>買進價</th><th>賣出日(T+1)</th><th>賣出價</th><th>持有天數</th><th>報酬率</th><th>出場原因</th></tr>
+            </thead>
+            <tbody id="trades-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Sentinel -->
+    <section id="tab-sentinel" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-4 space-y-3">
+          <h2 class="text-base font-bold text-white">➕ 登記實戰持股（自動算好停損停利）</h2>
+          <div class="space-y-2 text-xs">
+            <input id="s-symbol" placeholder="股票代號（如 2330）" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+            <input id="s-name" placeholder="股票名稱（選填）" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+            <input id="s-price" type="number" step="0.01" placeholder="買進成本價" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+            <input id="s-shares" type="number" value="1000" placeholder="股數（預設 1000）" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+            <button onclick="addHolding()" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">儲存持股</button>
+          </div>
+
+          <hr class="border-slate-800" />
+          <h3 class="text-sm font-bold text-sky-300">📱 LINE Bot 即時推播設定</h3>
+          <div class="space-y-2 text-xs">
+            <input id="line-token" placeholder="Channel Access Token" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+            <input id="line-uid" placeholder="LINE User ID" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+            <div class="flex gap-2">
+              <button onclick="saveLineConfig()" class="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">儲存設定</button>
+              <button onclick="testLine()" class="flex-1 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold">發送測試</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-4 lg:col-span-2 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">🛡️ 盤中即時監控清單（-5% 硬停損 / +10% 守5MA / +15% 移動停利）</h2>
+              <p id="sentinel-time" class="text-xs text-slate-400">尚未掃描</p>
+            </div>
+            <button onclick="scanHoldings(true)" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">立即掃描並推播 LINE</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead><tr><th>代號</th><th>成本</th><th>現價</th><th>損益%</th><th>-5% 停損</th><th>+10% 5MA線</th><th>+15% 移動線</th><th>狀態</th><th>操作</th></tr></thead>
+              <tbody id="holdings-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SOP & Specs -->
+    <section id="tab-sop" class="hidden space-y-5">
+      <div class="card p-5 space-y-5 text-sm leading-relaxed text-slate-300">
+        <div>
+          <h2 class="text-lg font-bold text-white mb-2">📘 技術分析全攻略：完整操作 SOP 與回測規格書</h2>
+          <p class="text-xs text-slate-400">本平台完全依照《技術分析全攻略-選股與進場策略精華彙編》轉譯為量化規則，並以金融稽核等級雙口徑引擎進行 10 年全市場回測。</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="font-bold text-sky-300">一、五大獲利核心心法</h3>
+            <ul class="list-disc pl-5 space-y-1 text-xs">
+              <li><b>心法 1｜只做主流強勢股</b>：只挑具備買盤共識與強勢動能的標的。</li>
+              <li><b>心法 2｜順勢操作不逆勢</b>：大盤 20MA 未跌破時才積極作多；空頭時自動降檔觀望。</li>
+              <li><b>心法 3｜買在「起漲點」而非漲完後</b>：拒絕追高乖離過大的股票。</li>
+              <li><b>心法 4｜先看大局，再看細節</b>：趨勢 → 位置 → K線 → 均線 → 成交量 → 指標。</li>
+              <li><b>心法 5｜重品質不重數量</b>：精選集中 <b class="text-white">2～5 檔</b>，單檔上限 <b class="text-white">25%</b>。</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="font-bold text-emerald-300">二、六六大順選股順序 & 八大淘汰條件</h3>
+            <ul class="list-disc pl-5 space-y-1 text-xs">
+              <li><b>順序</b>：①趨勢多頭 → ②低風險位置 → ③強勢紅K → ④5>10>20>60 均線多排 → ⑤5日均量放大 → ⑥KD(5,3,3) 金叉/多方。</li>
+              <li><b>8 大淘汰</b>：長線空頭走勢、均線蓋頭反壓、5日均量 &lt; 500張流動性不足、跌破關鍵支撐、高檔連續長黑K、假突破失敗、大盤空頭期、上檔重壓過近（距離前高壓力不足 6%）。</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="font-bold text-amber-300">三、七大黃金買點 & 停損停利紀律</h3>
+            <ul class="list-disc pl-5 space-y-1 text-xs">
+              <li><b>七大買點</b>：一線穿四線、5/10/20 黃金交叉、均線糾結突破、回測 20MA 止跌、量縮整理後放量突破、起漲第一根紅K、低檔 KD(5,3,3) 黃金交叉。</li>
+              <li><b>固定停損</b>：進場成本 <b>-5%</b> 立即市價認賠。</li>
+              <li><b>結構停損</b>：收盤跌破 <b>20 日線 (月線)</b> 出場。</li>
+              <li><b>動態停利</b>：獲利達 <b>+10%</b> 後跌破 5MA 停利；獲利達 <b>+15%</b> 後啟動高點回撤 <b>8%</b> 移動停利；高檔爆量長黑K / KD高檔(K&gt;80)死亡交叉出場。</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="font-bold text-purple-300">四、10 年回測金融稽核規格（與既有平台一致）</h3>
+            <ul class="list-disc pl-5 space-y-1 text-xs">
+              <li><b>雙口徑價格分離</b>：技術指標與停損以還原收盤價計算；實際下單以 <b>T+1 未還原開盤價</b> 成交；每日淨值以未還原收盤價計算。</li>
+              <li><b>獨立配息入帳</b>：除息日依據真實現金股利金額獨立入帳，不混入指標價格造成假報酬。</li>
+              <li><b>真實交易摩擦</b>：手續費 0.1425% × 0.28 + 證交稅 0.3%（ETF 0.1%）+ 單邊滑價 0.10%，成交量為 0 或漲跌停鎖死自動順延。</li>
+              <li><b>每週 5,000 小資雙模式</b>：同時實測「100% 全個股」與「50% 個股 + 50% 0050」兩種資金轉法。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let DATA = null;
+    let chartLump = null;
+    let chartWeekly = null;
+
+    function fmtMoney(n) {
+      return "NT$ " + Math.round(n).toLocaleString("zh-TW");
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("tab-" + id).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (id === "overview") {
+        setTimeout(() => { chartLump && chartLump.resize(); chartWeekly && chartWeekly.resize(); }, 80);
+      }
+      if (id === "sentinel") {
+        loadLineCfg();
+        scanHoldings(false);
+      }
+    }
+
+    async function loadResults() {
+      const r = await fetch("./backend/data_store/results/tech_results.json");
+      if (!r.ok) return;
+      DATA = await r.json();
+      renderAll();
+    }
+
+    async function rerunBacktest() {
+      const btn = document.getElementById("rerun-btn");
+      btn.disabled = true;
+      btn.textContent = "10年回測運算中...";
+      try {
+        const r = await fetch("/api/run", { method: "POST" });
+        if (r.ok) {
+          DATA = await r.json();
+          renderAll();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "重新執行 10 年回測";
+      }
+    }
+
+    function renderMetricCard(title, sub, m, accent, extraRow = "") {
+      return `
+        <div class="card p-4 border-t-4 ${accent}">
+          <div class="flex items-center justify-between mb-1">
+            <h4 class="font-bold text-white text-sm">${title}</h4>
+            <span class="text-[11px] text-slate-400">${sub}</span>
+          </div>
+          <div class="text-2xl font-extrabold text-white num my-1">${fmtMoney(m.final_equity)}</div>
+          <div class="grid grid-cols-2 gap-y-1 text-xs mt-2 pt-2 border-t border-slate-800">
+            <div class="text-slate-400">總報酬率</div><div class="text-right font-bold num ${m.total_return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${m.total_return_pct}%</div>
+            <div class="text-slate-400">年化 CAGR</div><div class="text-right font-semibold text-sky-300 num">${m.cagr_pct}%</div>
+            <div class="text-slate-400">最大回撤 MDD</div><div class="text-right font-semibold text-rose-400 num">${m.mdd_pct}%</div>
+            <div class="text-slate-400">夏普值 / 勝率</div><div class="text-right text-slate-200 num">${m.sharpe} / ${m.win_rate_pct ?? '-'}%</div>
+            ${extraRow}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      if (!DATA) return;
+      document.getElementById("version-badge").textContent = DATA.version;
+      const rb = document.getElementById("regime-badge");
+      if (DATA.range.is_bear_today) {
+        rb.className = "text-xs px-3 py-1.5 rounded-lg font-semibold badge-bad";
+        rb.textContent = "⚠️ 大盤空頭防禦期 (建議觀望減碼)";
+      } else {
+        rb.className = "text-xs px-3 py-1.5 rounded-lg font-semibold badge-ok";
+        rb.textContent = "✅ 大盤多頭可進場 (六六大順)";
+      }
+
+      // Lump-sum cards
+      const a = DATA.active.metrics;
+      const b50 = DATA.benchmark_0050.metrics;
+      const btw = DATA.benchmark_twii.metrics;
+      document.getElementById("lump-sum-cards").innerHTML =
+        renderMetricCard("🚀 技術分析全攻略主力版", "100萬單筆・集中2~5檔", a, "border-sky-500",
+          `<div class="text-slate-400">總交易 / 股利</div><div class="text-right text-amber-300 num">${a.trade_count} 筆 / ${fmtMoney(a.total_dividends_received)}</div>`) +
+        renderMetricCard("🛡️ 0050 含息基準", "100萬單筆・買進持有", b50, "border-emerald-500",
+          `<div class="text-slate-400">累計配息</div><div class="text-right text-emerald-300 num">${fmtMoney(b50.total_dividends_received)}</div>`) +
+        renderMetricCard("📉 ^TWII 加權指數", "100萬單筆・不含息", btw, "border-slate-500",
+          `<div class="text-slate-400">交易天數</div><div class="text-right text-slate-300 num">${DATA.range.trading_days} 日</div>`);
+
+      // Weekly 5,000 cards
+      const ws = DATA.weekly_stock_only.metrics;
+      const wd = DATA.weekly_dual.metrics;
+      const w0 = DATA.weekly_0050.metrics;
+      const weeklyCard = (title, sub, m, border) => `
+        <div class="card p-4 border-t-4 ${border}">
+          <div class="flex items-center justify-between mb-1">
+            <h4 class="font-bold text-white text-sm">${title}</h4>
+            <span class="text-[11px] text-slate-400">${sub}</span>
+          </div>
+          <div class="text-2xl font-extrabold text-white num my-1">${fmtMoney(m.final_equity)}</div>
+          <div class="grid grid-cols-2 gap-y-1 text-xs mt-2 pt-2 border-t border-slate-800">
+            <div class="text-slate-400">10年總投入本金</div><div class="text-right text-slate-200 num">${fmtMoney(m.total_contributed)}</div>
+            <div class="text-slate-400">淨獲利金額</div><div class="text-right font-bold text-emerald-400 num">${fmtMoney(m.net_profit)}</div>
+            <div class="text-slate-400">投入本金報酬 / XIRR</div><div class="text-right font-bold text-sky-300 num">${m.roi_on_cost_pct}% / ${m.xirr_pct}%</div>
+            <div class="text-slate-400">最大回撤 / 交易數</div><div class="text-right text-rose-400 num">${m.mdd_pct}% / ${m.trade_count} 筆</div>
+          </div>
+        </div>
+      `;
+      document.getElementById("weekly-cards").innerHTML =
+        weeklyCard("🔥 100% 全個股實戰版", "啟動10萬 + 每週5,000", ws, "border-amber-500") +
+        weeklyCard("⚖️ 50/50 雙層配置版", "50%個股 + 50% 0050", wd, "border-sky-500") +
+        weeklyCard("🐢 每週定投 0050 版", "純指數對照組", w0, "border-emerald-500");
+
+      // Charts
+      renderCharts();
+      renderRolling();
+      renderPicksAndTrades();
+    }
+
+    function renderCharts() {
+      const ecA = DATA.active.equity_curve;
+      const ec50 = DATA.benchmark_0050.equity_curve;
+      const ecTw = DATA.benchmark_twii.equity_curve;
+
+      if (!chartLump) chartLump = echarts.init(document.getElementById("chart-lumpsum"));
+      chartLump.setOption({
+        backgroundColor: "transparent",
+        tooltip: { trigger: "axis" },
+        legend: { textStyle: { color: "#cbd5e1" }, top: 0 },
+        grid: { left: 65, right: 20, top: 38, bottom: 28 },
+        xAxis: { type: "category", data: ecA.map(x => x.date), axisLabel: { color: "#94a3b8" } },
+        yAxis: { type: "value", axisLabel: { color: "#94a3b8", formatter: v => (v / 10000).toFixed(0) + "萬" }, splitLine: { lineStyle: { color: "#1e293b" } } },
+        series: [
+          { name: "技術全攻略主力版", type: "line", showSymbol: false, smooth: true, lineStyle: { width: 2.5, color: "#38bdf8" }, data: ecA.map(x => x.equity) },
+          { name: "0050 含息基準", type: "line", showSymbol: false, smooth: true, lineStyle: { width: 2, color: "#34d399" }, data: ec50.map(x => x.equity) },
+          { name: "^TWII 指數", type: "line", showSymbol: false, smooth: true, lineStyle: { width: 1.5, type: "dashed", color: "#94a3b8" }, data: ecTw.map(x => x.equity) }
+        ]
+      });
+
+      const ws = DATA.weekly_stock_only.equity_curve;
+      const wd = DATA.weekly_dual.equity_curve;
+      const w0 = DATA.weekly_0050.equity_curve;
+      if (!chartWeekly) chartWeekly = echarts.init(document.getElementById("chart-weekly"));
+      chartWeekly.setOption({
+        backgroundColor: "transparent",
+        tooltip: { trigger: "axis" },
+        legend: { textStyle: { color: "#cbd5e1" }, top: 0 },
+        grid: { left: 65, right: 20, top: 38, bottom: 28 },
+        xAxis: { type: "category", data: ws.map(x => x.date), axisLabel: { color: "#94a3b8" } },
+        yAxis: { type: "value", axisLabel: { color: "#94a3b8", formatter: v => (v / 10000).toFixed(0) + "萬" }, splitLine: { lineStyle: { color: "#1e293b" } } },
+        series: [
+          { name: "100% 全個股", type: "line", showSymbol: false, smooth: true, lineStyle: { width: 2.5, color: "#f59e0b" }, data: ws.map(x => x.equity) },
+          { name: "50/50 雙層配置", type: "line", showSymbol: false, smooth: true, lineStyle: { width: 2.2, color: "#38bdf8" }, data: wd.map(x => x.equity) },
+          { name: "每週 0050", type: "line", showSymbol: false, smooth: true, lineStyle: { width: 2, color: "#34d399" }, data: w0.map(x => x.equity) },
+          { name: "累積投入本金", type: "line", showSymbol: false, lineStyle: { width: 1.5, type: "dashed", color: "#64748b" }, data: ws.map(x => x.contributed ?? x.invested) }
+        ]
+      });
+    }
+
+    function renderRolling() {
+      const ov = DATA.active.rolling_overlapping;
+      const ovCard = (title, d) => `
+        <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="font-bold text-sky-300 text-sm">${title}</h4>
+            <span class="text-xs text-slate-400">共 ${d.count} 個進場季窗實測</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <div><div class="text-slate-400">正報酬勝率</div><div class="text-lg font-bold text-emerald-400 num">${d.win_rate_pct}%</div></div>
+            <div><div class="text-slate-400">平均報酬</div><div class="text-lg font-bold text-sky-400 num">${d.mean_pct}%</div></div>
+            <div><div class="text-slate-400">中位數報酬</div><div class="text-lg font-bold text-white num">${d.median_pct}%</div></div>
+            <div><div class="text-slate-400">最佳區間</div><div class="font-semibold text-emerald-300 num">+${d.best_pct}%</div></div>
+            <div><div class="text-slate-400">最差區間</div><div class="font-semibold text-rose-400 num">${d.worst_pct}%</div></div>
+          </div>
+        </div>
+      `;
+      document.getElementById("overlapping-cards").innerHTML =
+        ovCard("📅 每季進場持有 12 個月 (1Y Rolling)", ov["12M"]) +
+        ovCard("📅 每季進場持有 24 個月 (2Y Rolling)", ov["24M"]);
+
+      // Walk-forward
+      const wf = DATA.active.walk_forward;
+      const wfRows = [
+        ["訓練期 (前6年 IS)", wf.in_sample],
+        ["驗證期 (中2年 Val)", wf.validation],
+        ["盲測期 (後2年 OOS)", wf.out_of_sample]
+      ];
+      document.getElementById("wf-table").innerHTML = wfRows.map(([label, w]) => `
+        <tr>
+          <td class="font-semibold text-white">${label}</td>
+          <td class="text-slate-400">${w.days} 日</td>
+          <td class="num font-bold ${w.return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${w.return_pct}%</td>
+          <td class="num text-sky-300">${w.ann_return_pct}%</td>
+          <td class="num text-slate-300">-</td>
+          <td class="num text-amber-300">${wf.degradation_ratio}</td>
+        </tr>
+      `).join("");
+
+      // Stress tests
+      document.getElementById("stress-table").innerHTML = DATA.stress_tests.map(s => `
+        <tr>
+          <td class="font-semibold text-white">${s.slippage_pct}%</td>
+          <td class="num font-bold text-emerald-400">${s.total_return_pct}%</td>
+          <td class="num text-sky-300">${s.cagr_pct}%</td>
+          <td class="num text-rose-400">${s.mdd_pct}%</td>
+          <td class="num">${s.sharpe}</td>
+        </tr>
+      `).join("");
+
+      // Independent intervals
+      const i6 = DATA.active.independent.independent_6m;
+      const i3 = DATA.active.independent.independent_3m;
+      document.getElementById("indep-summary").innerHTML = `
+        <span class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300">6M 勝率 ${i6.win_rate_pct}%｜均報 ${i6.mean_pct}%</span>
+        <span class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300">3M 勝率 ${i3.win_rate_pct}%｜均報 ${i3.mean_pct}%</span>
+      `;
+      const rowFn = iv => `<tr>
+          <td class="text-slate-300">${iv.start} ~ ${iv.end}</td>
+          <td class="num font-bold ${iv.return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${iv.return_pct}%</td>
+          <td class="num text-slate-400">-</td>
+          <td class="num text-slate-400">-</td>
+        </tr>`;
+      document.getElementById("indep-6m-table").innerHTML = i6.intervals.map(rowFn).join("");
+      document.getElementById("indep-3m-table").innerHTML = i3.intervals.map(rowFn).join("");
+    }
+
+    function renderPicksAndTrades() {
+      const picks = DATA.today_picks || [];
+      document.getElementById("picks-table").innerHTML = picks.length
+        ? picks.map(p => `
+          <tr>
+            <td class="font-bold text-sky-300">${p.symbol}</td>
+            <td class="text-white">${p.name}</td>
+            <td class="num font-semibold">${p.close}</td>
+            <td><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">${p.buy_signal}</span></td>
+            <td class="num">${p.vol_ratio5}x</td>
+            <td class="num">${p.k5}</td>
+            <td class="num text-slate-300">${p.ma20}</td>
+            <td class="num text-rose-400 font-semibold">${p.stop_price}</td>
+            <td class="num text-amber-300 font-semibold">${p.ma5_tp_trigger}</td>
+            <td class="num font-bold text-white">${p.score}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="10" class="text-center text-slate-400 py-6">今日大盤偏空或無符合六六大順七大買點之個股，建議保留現金觀望。</td></tr>`;
+
+      const trades = [...(DATA.active.trades || [])].reverse().slice(0, 120);
+      document.getElementById("trades-table").innerHTML = trades.map(t => `
+        <tr>
+          <td class="font-bold text-sky-300">${t.symbol} ${t.name || ''}</td>
+          <td class="text-slate-300">${t.entry_date}</td>
+          <td class="num">${t.entry_price}</td>
+          <td class="text-slate-300">${t.exit_date}</td>
+          <td class="num">${t.exit_price}</td>
+          <td class="num">${t.hold_days} 天</td>
+          <td class="num font-bold ${t.ret_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.ret_pct >= 0 ? '+' : ''}${t.ret_pct}%</td>
+          <td class="text-slate-300">${t.reason}</td>
+        </tr>`).join("");
+    }
+
+    // Sentinel
+    async function addHolding() {
+      const symbol = document.getElementById("s-symbol").value.trim();
+      const name = document.getElementById("s-name").value.trim();
+      const entry_price = parseFloat(document.getElementById("s-price").value);
+      const shares = parseInt(document.getElementById("s-shares").value || "1000", 10);
+      if (!symbol || !entry_price) return alert("請輸入代號與成本價");
+      await fetch("/api/sentinel/holdings", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol, name, entry_price, shares })
+      });
+      document.getElementById("s-symbol").value = "";
+      document.getElementById("s-name").value = "";
+      document.getElementById("s-price").value = "";
+      scanHoldings(false);
+    }
+
+    async function delHolding(sym) {
+      await fetch("/api/sentinel/holdings/" + encodeURIComponent(sym), { method: "DELETE" });
+      scanHoldings(false);
+    }
+
+    async function scanHoldings(notify) {
+      const url = notify ? "/api/sentinel/check-now" : "/api/sentinel/holdings";
+      const r = await fetch(url, { method: notify ? "POST" : "GET" });
+      const d = await r.json();
+      document.getElementById("sentinel-time").textContent = "最後檢查：" + d.checked_at;
+      document.getElementById("holdings-table").innerHTML = (d.holdings || []).map(h => `
+        <tr>
+          <td class="font-bold text-white">${h.symbol} ${h.name || ""}</td>
+          <td class="num">${h.entry_price}</td>
+          <td class="num font-bold text-sky-300">${h.live_price || "-"}</td>
+          <td class="num font-bold ${(h.pnl_pct || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${h.pnl_pct != null ? h.pnl_pct + '%' : '-'}</td>
+          <td class="num text-rose-400">${h.stop_price}</td>
+          <td class="num text-amber-300">${h.ma5_tp_price}</td>
+          <td class="num text-emerald-300">${h.trailing_price}</td>
+          <td>${h.status}</td>
+          <td><button onclick="delHolding('${h.symbol}')" class="text-rose-400 hover:underline">刪除</button></td>
+        </tr>
+      `).join("") || `<tr><td colspan="9" class="text-center text-slate-400 py-4">尚未登記持股</td></tr>`;
+    }
+
+    async function loadLineCfg() {
+      const r = await fetch("/api/sentinel/line-config");
+      const d = await r.json();
+      document.getElementById("line-uid").value = d.user_id || "";
+    }
+
+    async function saveLineConfig() {
+      const channel_access_token = document.getElementById("line-token").value.trim();
+      const user_id = document.getElementById("line-uid").value.trim();
+      await fetch("/api/sentinel/line-config", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel_access_token, user_id })
+      });
+      alert("LINE 設定已儲存");
+    }
+
+    async function testLine() {
+      const r = await fetch("/api/sentinel/test-line", { method: "POST" });
+      const d = await r.json();
+      alert(d.sent ? "LINE 測試推播成功！" : "推播失敗：" + (d.reason || d.resp));
+    }
+
+    loadResults();
+  </script>
+</body>
+</html>
+
